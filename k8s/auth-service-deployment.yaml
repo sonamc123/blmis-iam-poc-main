@@ -1,0 +1,137 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth-service
+  namespace: blmis-iam
+  labels:
+    app: auth-service
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: auth-service
+  template:
+    metadata:
+      labels:
+        app: auth-service
+    spec:
+      containers:
+      - name: auth-service
+        image: blmis/auth-service:latest
+        imagePullPolicy: IfNotPresent
+        ports:
+        - containerPort: 8082
+          name: http
+        env:
+        - name: SPRING_PROFILES_ACTIVE
+          value: "k8s"
+        - name: REDIS_HOST
+          value: "valkey"
+        - name: REDIS_PORT
+          value: "6379"
+        - name: KEYCLOAK_SERVER_URL
+          value: "http://keycloak:8080/auth"
+        - name: KEYCLOAK_REALM
+          value: "blmis"
+        - name: KEYCLOAK_CLIENT_ID
+          value: "blmis-client"
+        - name: KEYCLOAK_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: keycloak-secrets
+              key: client-secret
+        - name: KEYCLOAK_ADMIN_USERNAME
+          value: "admin"
+        - name: KEYCLOAK_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: keycloak-secrets
+              key: admin-password
+        - name: KEYCLOAK_ADMIN_REALM
+          value: "master"
+        - name: KEYCLOAK_ADMIN_CLIENT_ID
+          value: "admin-cli"
+        - name: NDI_CLIENT_ID
+          valueFrom:
+            secretKeyRef:
+              name: ndi-secrets
+              key: client-id
+        - name: NDI_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: ndi-secrets
+              key: client-secret
+        - name: NDI_REDIRECT_URI
+          value: "http://api-gateway/api/v1/auth/oauth2/callback/ndi"
+        - name: NDI_AUTHORIZATION_URI
+          valueFrom:
+            configMapKeyRef:
+              name: ndi-config
+              key: authorization-uri
+        - name: NDI_TOKEN_URI
+          valueFrom:
+            configMapKeyRef:
+              name: ndi-config
+              key: token-uri
+        - name: NDI_USER_INFO_URI
+          valueFrom:
+            configMapKeyRef:
+              name: ndi-config
+              key: user-info-uri
+        - name: MAIL_HOST
+          valueFrom:
+            configMapKeyRef:
+              name: mail-config
+              key: host
+        - name: MAIL_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: mail-config
+              key: port
+        - name: MAIL_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: mail-secrets
+              key: username
+        - name: MAIL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: mail-secrets
+              key: password
+        livenessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8082
+          initialDelaySeconds: 60
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8082
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        resources:
+          requests:
+            memory: "512Mi"
+            cpu: "250m"
+          limits:
+            memory: "1Gi"
+            cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: auth-service
+  namespace: blmis-iam
+  labels:
+    app: auth-service
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 8082
+    protocol: TCP
+    name: http
+  selector:
+    app: auth-service
+

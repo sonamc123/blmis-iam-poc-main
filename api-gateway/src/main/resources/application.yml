@@ -1,0 +1,135 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  main:
+    web-application-type: reactive
+  cloud:
+    gateway:
+      routes:
+        # Auth Service Routes (v1)
+        - id: auth-service-v1
+          uri: http://auth-service:8082
+          predicates:
+            - Path=/api/v1/auth/**
+          filters:
+            - StripPrefix=2
+            # - name: RequestRateLimiter  # Commented out - requires Redis
+            #   args:
+            #     redis-rate-limiter.replenishRate: 10
+            #     redis-rate-limiter.burstCapacity: 20
+            #     redis-rate-limiter.requestedTokens: 1
+            # - name: CircuitBreaker  # Commented out temporarily - requires Spring Cloud Circuit Breaker
+            #   args:
+            #     name: authServiceCircuitBreaker
+            #     fallbackUri: forward:/fallback/auth
+        
+        # IAM Service Routes (v1)
+        - id: iam-service-v1
+          uri: http://iam-service:8081
+          predicates:
+            - Path=/api/v1/iam/**
+          filters:
+            - StripPrefix=2
+            # - name: RequestRateLimiter  # Commented out - requires Redis
+            #   args:
+            #     redis-rate-limiter.replenishRate: 20
+            #     redis-rate-limiter.burstCapacity: 40
+            #     redis-rate-limiter.requestedTokens: 1
+            # - name: CircuitBreaker  # Commented out temporarily - requires Spring Cloud Circuit Breaker
+            #   args:
+            #     name: iamServiceCircuitBreaker
+            #     fallbackUri: forward:/fallback/iam
+        
+        # Legacy routes (without version) - redirect to v1
+        - id: auth-service-legacy
+          uri: http://auth-service:8082
+          predicates:
+            - Path=/api/auth/**
+          filters:
+            - RewritePath=/api/auth, /auth
+        
+        - id: iam-service-legacy
+          uri: http://iam-service:8081
+          predicates:
+            - Path=/api/iam/**
+          filters:
+            - StripPrefix=1
+        
+        # Swagger UI and API Docs are served directly by API Gateway (no routing needed)
+      
+      # Rate limiting commented out temporarily (requires Redis)
+      # default-filters:
+      #   - name: RequestRateLimiter
+      #     args:
+      #       redis-rate-limiter.replenishRate: 100
+      #       redis-rate-limiter.burstCapacity: 200
+      #       redis-rate-limiter.requestedTokens: 1
+      
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins: "*"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - DELETE
+              - PATCH
+              - OPTIONS
+            allowedHeaders: "*"
+            allowCredentials: true
+  
+  # Redis configuration commented out temporarily for POC testing
+  # redis:
+  #   host: ${REDIS_HOST:valkey}
+  #   port: ${REDIS_PORT:6379}
+  #   password: ${REDIS_PASSWORD:}
+  #   timeout: 2000ms
+
+keycloak:
+  server-url: ${KEYCLOAK_SERVER_URL:http://keycloak:8080/auth}
+  realm: ${KEYCLOAK_REALM:blmis}
+  public-key: ${KEYCLOAK_PUBLIC_KEY:}
+
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        registerHealthIndicator: true
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        permittedNumberOfCallsInHalfOpenState: 3
+        automaticTransitionFromOpenToHalfOpenEnabled: true
+        waitDurationInOpenState: 10s
+        failureRateThreshold: 50
+        eventConsumerBufferSize: 10
+    instances:
+      authServiceCircuitBreaker:
+        baseConfig: default
+      iamServiceCircuitBreaker:
+        baseConfig: default
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,gateway
+  endpoint:
+    health:
+      show-details: always
+    gateway:
+      enabled: true
+  health:
+    mail:
+      enabled: false
+
+logging:
+  level:
+    com.blmis.apigateway: DEBUG
+    org.springframework.cloud.gateway: INFO
+    org.springframework.web: INFO
+    io.github.resilience4j: DEBUG
+

@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iam-service
+  namespace: blmis-iam
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: iam-service
+  template:
+    metadata:
+      labels:
+        app: iam-service
+    spec:
+      containers:
+      - name: iam-service
+        image: iam-service:latest
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 8081
+        env:
+        - name: REDIS_HOST
+          value: valkey
+        - name: REDIS_PORT
+          value: "6379"
+        - name: KEYCLOAK_SERVER_URL
+          value: http://keycloak:8080/auth
+        - name: KEYCLOAK_REALM
+          value: blmis
+        - name: KEYCLOAK_CLIENT_ID
+          value: blmis-admin-client
+        - name: KEYCLOAK_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: keycloak-secrets
+              key: admin-client-secret
+        - name: KEYCLOAK_ADMIN_USERNAME
+          value: admin
+        - name: KEYCLOAK_ADMIN_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: keycloak-secrets
+              key: admin-password
+        - name: KEYCLOAK_ADMIN_REALM
+          value: master
+        - name: KEYCLOAK_ADMIN_CLIENT_ID
+          value: admin-cli
+        livenessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8081
+          initialDelaySeconds: 60
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: 8081
+          initialDelaySeconds: 30
+          periodSeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: iam-service
+  namespace: blmis-iam
+spec:
+  selector:
+    app: iam-service
+  ports:
+  - port: 8081
+    targetPort: 8081
+  type: ClusterIP
+

@@ -1,0 +1,70 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: auth-service
+  security:
+    oauth2:
+      client:
+        registration:
+          ndi:
+            client-id: ${NDI_CLIENT_ID:ndi-client-id}
+            client-secret: ${NDI_CLIENT_SECRET:ndi-client-secret}
+            authorization-grant-type: authorization_code
+            redirect-uri: ${NDI_REDIRECT_URI:http://localhost:8080/api/auth/oauth2/callback/ndi}
+            scope: openid,profile,email
+        provider:
+          ndi:
+            authorization-uri: ${NDI_AUTHORIZATION_URI:https://ndi.gov.bt/oauth2/authorize}
+            token-uri: ${NDI_TOKEN_URI:https://ndi.gov.bt/oauth2/token}
+            user-info-uri: ${NDI_USER_INFO_URI:https://ndi.gov.bt/oauth2/userinfo}
+            user-name-attribute: sub
+  # Redis configuration commented out temporarily for POC testing
+  # redis:
+  #   host: ${REDIS_HOST:valkey}
+  #   port: ${REDIS_PORT:6379}
+  #   password: ${REDIS_PASSWORD:}
+  #   timeout: 2000ms
+  mail:
+    host: ${MAIL_HOST:smtp.gmail.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+
+keycloak:
+  server-url: ${KEYCLOAK_SERVER_URL:http://keycloak:8080/auth}
+  realm: ${KEYCLOAK_REALM:blmis}
+  client-id: ${KEYCLOAK_CLIENT_ID:blmis-client}
+  client-secret: ${KEYCLOAK_CLIENT_SECRET:}
+  admin-username: ${KEYCLOAK_ADMIN_USERNAME:admin}
+  admin-password: ${KEYCLOAK_ADMIN_PASSWORD:admin}
+  admin-realm: master
+  admin-client-id: admin-cli
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: always
+  health:
+    redis:
+      enabled: false
+    mail:
+      enabled: false
+
+logging:
+  level:
+    com.blmis: DEBUG
+    org.keycloak: INFO
+    org.springframework.security: DEBUG
+
